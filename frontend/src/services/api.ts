@@ -1,0 +1,24 @@
+import axios, { AxiosError } from 'axios'
+import { toast } from 'react-toastify'
+
+const api = axios.create({ baseURL: '/api/v1', timeout: 10000 })
+
+api.interceptors.request.use(config => {
+  const token = localStorage.getItem('access_token')
+  if (token) config.headers.Authorization = `Bearer ${token}`
+  return config
+})
+
+api.interceptors.response.use(
+  r => r,
+  (error: AxiosError<{ code: string; message: string }>) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem('access_token')
+      window.location.href = '/login'
+    }
+    toast.error(error.response?.data?.message ?? 'Something went wrong')
+    return Promise.reject(error)
+  }
+)
+
+export default api

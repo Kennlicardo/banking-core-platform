@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: banking-config
+data:
+  redis-host: "redis-service"
+  kafka-servers: "kafka-service:9092"
+  log-level: "INFO"
+---
+# NOTE: In production use AWS Secrets Manager / Vault / Sealed Secrets.
+# This is a template — never commit real values.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: banking-secrets
+type: Opaque
+stringData:
+  db-url: "jdbc:postgresql://postgres-service:5432/bankingdb"
+  db-user: "bankuser"
+  db-pass: "CHANGE_ME"
+  jwt-secret: "CHANGE_ME_64_CHAR_HEX_STRING"
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: banking-ingress
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+spec:
+  tls:
+    - hosts: ["banking.example.com"]
+      secretName: banking-tls
+  rules:
+    - host: banking.example.com
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: banking-backend-svc
+                port: { number: 80 }
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: banking-frontend-svc
+                port: { number: 80 }
